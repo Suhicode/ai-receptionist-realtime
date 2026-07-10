@@ -47,6 +47,18 @@ class RetellCall(BaseModel):
     args: dict = {}
     call: dict | None = None
 
+    def caller_number(self) -> str:
+        """The number the customer is calling FROM (caller ID).
+
+        Retell includes call metadata in the webhook. Using this is far more
+        reliable than asking the caller to speak their number aloud.
+        """
+        if not self.call:
+            return ""
+        return (self.call.get("from_number")
+                or self.call.get("from")
+                or "")
+
 
 @app.post("/retell/check-availability")
 async def check_availability(payload: RetellCall):
@@ -78,11 +90,14 @@ async def book_meeting(payload: RetellCall):
         return {"booked": False,
                 "message": f"That slot on {date} at {time} was just taken. Another time?"}
 
+    # Prefer the caller ID over anything spoken aloud (voice mishears numbers).
+    phone = payload.caller_number() or args.get("customer_phone", "")
+
     booking = store.create_booking(
         customer_name=name,
         date=date,
         time=time,
-        customer_phone=args.get("customer_phone", ""),
+        customer_phone=phone,
         customer_email=args.get("customer_email", ""),
         notes=args.get("notes", ""),
     )

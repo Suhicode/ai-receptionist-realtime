@@ -79,6 +79,19 @@ def test_reject_releases_slot(client):
     assert r.json()["available"] is True
 
 
+def test_caller_id_used_as_phone(client):
+    # Retell includes the caller's real number in call metadata; we should
+    # use it instead of anything spoken aloud.
+    r = client.post("/retell/book-meeting", json={
+        "args": {"customer_name": "Asha", "date": "2026-08-01", "time": "09:00",
+                 "customer_phone": "+910000000000"},  # mis-heard spoken number
+        "call": {"from_number": "+919812345678"}})     # true caller ID
+    bid = r.json()["booking_id"]
+    r = client.get("/admin/bookings", headers=H)
+    booking = next(b for b in r.json()["bookings"] if b["id"] == bid)
+    assert booking["customer_phone"] == "+919812345678"
+
+
 def test_admin_number_validation(client):
     assert client.post("/admin/number", headers=H,
                        json={"phone_number": "+916380035213"}).status_code == 200
